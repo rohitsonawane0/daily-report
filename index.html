@@ -1,0 +1,1700 @@
+<!--
+  ╔══════════════════════════════════════════════════════════════════╗
+  ║           WhatsApp Daily Report Attendance Checker              ║
+  ╠══════════════════════════════════════════════════════════════════╣
+  ║                                                                  ║
+  ║  HOW TO USE                                                      ║
+  ║  ──────────                                                      ║
+  ║  1. Open this file in any modern browser (Chrome, Safari,        ║
+  ║     Firefox, Edge). Just double-click the file.                  ║
+  ║  2. Upload your people.csv file (your master list).              ║
+  ║  3. Upload the WhatsApp chat export (chat.txt).                  ║
+  ║  4. Pick the date you want to check.                             ║
+  ║  5. Click "Generate Report".                                     ║
+  ║  6. Download the results as a CSV if needed.                     ║
+  ║                                                                  ║
+  ║  HOW TO EXPORT WHATSAPP CHAT                                     ║
+  ║  ──────────────────────────                                      ║
+  ║                                                                  ║
+  ║  iOS (iPhone):                                                   ║
+  ║    1. Open the WhatsApp group chat.                              ║
+  ║    2. Tap the group name at the top.                             ║
+  ║    3. Scroll down and tap "Export Chat".                         ║
+  ║    4. Choose "Without Media".                                    ║
+  ║    5. Save or share the .txt file.                               ║
+  ║                                                                  ║
+  ║  Android:                                                        ║
+  ║    1. Open the WhatsApp group chat.                              ║
+  ║    2. Tap ⋮ (three dots) → More → Export Chat.                  ║
+  ║    3. Choose "Without Media".                                    ║
+  ║    4. Save or share the .txt file.                               ║
+  ║                                                                  ║
+  ║  EXPECTED CSV FORMAT (people.csv)                                ║
+  ║  ─────────────────────────────────                               ║
+  ║  The CSV must have a header row with "name" and "phone_number"   ║
+  ║  columns (case-insensitive, flexible naming).                    ║
+  ║                                                                  ║
+  ║  Example:                                                        ║
+  ║    name,phone_number                                             ║
+  ║    Amit Sharma,+91 98765 43210                                   ║
+  ║    Priya Patel,9123456789                                        ║
+  ║    "Kumar, Raj",+919988776655                                    ║
+  ║                                                                  ║
+  ╚══════════════════════════════════════════════════════════════════╝
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Report Checker — WhatsApp Attendance</title>
+<meta name="description" content="Check who sent their daily report in a WhatsApp group. Upload your people list and chat export, pick a date, and get instant attendance results.">
+<style>
+/* ── Reset & Base ────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg-primary: #0f1117;
+  --bg-secondary: #161822;
+  --bg-card: #1c1f2e;
+  --bg-card-hover: #222538;
+  --border-color: #2a2d3e;
+  --border-accent: #3d4159;
+  --text-primary: #e8eaf0;
+  --text-secondary: #9398b0;
+  --text-muted: #636881;
+  --accent-green: #34d399;
+  --accent-green-dim: rgba(52, 211, 153, 0.12);
+  --accent-green-glow: rgba(52, 211, 153, 0.25);
+  --accent-red: #f87171;
+  --accent-red-dim: rgba(248, 113, 113, 0.12);
+  --accent-amber: #fbbf24;
+  --accent-amber-dim: rgba(251, 191, 36, 0.12);
+  --accent-blue: #60a5fa;
+  --accent-blue-dim: rgba(96, 165, 250, 0.12);
+  --accent-purple: #a78bfa;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --shadow-card: 0 4px 24px rgba(0,0,0,0.25), 0 1px 4px rgba(0,0,0,0.15);
+  --shadow-glow: 0 0 40px rgba(52, 211, 153, 0.08);
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 400ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* ── Background decoration ───────────────────────── */
+body::before {
+  content: '';
+  position: fixed;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(ellipse at 30% 20%, rgba(52, 211, 153, 0.04) 0%, transparent 50%),
+              radial-gradient(ellipse at 70% 80%, rgba(96, 165, 250, 0.03) 0%, transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── Layout ──────────────────────────────────────── */
+.app-container {
+  position: relative;
+  z-index: 1;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 20px 60px;
+}
+
+/* ── Header ──────────────────────────────────────── */
+.app-header {
+  text-align: center;
+  margin-bottom: 40px;
+  padding: 32px 0 24px;
+}
+
+.app-header .logo-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, var(--accent-green), #10b981);
+  margin-bottom: 16px;
+  font-size: 28px;
+  box-shadow: 0 4px 20px rgba(52, 211, 153, 0.3);
+  animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.app-header h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  background: linear-gradient(135deg, var(--text-primary), var(--accent-green));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 6px;
+}
+
+.app-header p {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+/* ── Input Section ───────────────────────────────── */
+.inputs-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.input-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  transition: border-color var(--transition-normal), box-shadow var(--transition-normal);
+  position: relative;
+  overflow: hidden;
+}
+
+.input-card:hover {
+  border-color: var(--border-accent);
+}
+
+.input-card.ready {
+  border-color: var(--accent-green);
+  box-shadow: 0 0 0 1px var(--accent-green-dim), var(--shadow-glow);
+}
+
+.input-card .card-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+}
+
+.input-card .card-label .label-icon {
+  font-size: 1rem;
+}
+
+.input-card .status-badge {
+  margin-left: auto;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 100px;
+  background: var(--accent-green-dim);
+  color: var(--accent-green);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: all var(--transition-normal);
+}
+
+.input-card.ready .status-badge {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* ── Drop Zone ───────────────────────────────────── */
+.drop-zone {
+  border: 2px dashed var(--border-accent);
+  border-radius: var(--radius-md);
+  padding: 24px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: all var(--transition-normal);
+  position: relative;
+}
+
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color: var(--accent-green);
+  background: var(--accent-green-dim);
+}
+
+.drop-zone .drop-icon {
+  font-size: 1.5rem;
+  margin-bottom: 6px;
+  display: block;
+}
+
+.drop-zone .drop-text {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.drop-zone .drop-text strong {
+  color: var(--accent-green);
+}
+
+.drop-zone input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file-info {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+}
+
+.file-info .file-icon { font-size: 1.1rem; }
+.file-info .file-name { color: var(--text-primary); font-weight: 500; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-info .file-size { color: var(--text-muted); font-size: 0.75rem; }
+.file-info .file-remove {
+  background: none; border: none; color: var(--text-muted); cursor: pointer;
+  font-size: 1.1rem; padding: 2px; border-radius: 4px; transition: color var(--transition-fast);
+  line-height: 1;
+}
+.file-info .file-remove:hover { color: var(--accent-red); }
+
+.input-card.ready .drop-zone { display: none; }
+.input-card.ready .file-info { display: flex; }
+
+/* ── Date Input (full width row) ─────────────────── */
+.date-row {
+  margin-bottom: 24px;
+}
+
+.date-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+}
+
+.date-card .card-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+}
+
+.date-card .card-label .label-icon { font-size: 1rem; }
+
+.date-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+input[type="date"] {
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  padding: 10px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-accent);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color var(--transition-fast);
+  min-width: 180px;
+}
+
+input[type="date"]:focus { border-color: var(--accent-green); }
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.7);
+  cursor: pointer;
+}
+
+.date-hint {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* ── Buttons ─────────────────────────────────────── */
+.actions-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 32px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 600;
+  padding: 12px 28px;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-normal);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #34d399, #10b981);
+  color: #0f1117;
+  box-shadow: 0 4px 16px rgba(52, 211, 153, 0.25);
+}
+
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 6px 24px rgba(52, 211, 153, 0.35);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active:not(:disabled) { transform: translateY(0); }
+
+.btn-primary:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.btn-secondary {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-accent);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  border-color: var(--accent-green);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* ── Results Section ─────────────────────────────── */
+.results-section {
+  display: none;
+  animation: fadeSlideIn 0.5s ease;
+}
+
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.results-section.visible { display: block; }
+
+.results-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  text-align: center;
+  transition: transform var(--transition-normal);
+}
+
+.stat-card:hover { transform: translateY(-2px); }
+
+.stat-card .stat-number {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  margin-bottom: 4px;
+}
+
+.stat-card .stat-label {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stat-card.stat-green .stat-number { color: var(--accent-green); }
+.stat-card.stat-green { border-color: rgba(52, 211, 153, 0.2); }
+.stat-card.stat-red .stat-number { color: var(--accent-red); }
+.stat-card.stat-red { border-color: rgba(248, 113, 113, 0.2); }
+.stat-card.stat-amber .stat-number { color: var(--accent-amber); }
+.stat-card.stat-amber { border-color: rgba(251, 191, 36, 0.2); }
+
+/* ── Tables ──────────────────────────────────────── */
+.table-section {
+  margin-bottom: 24px;
+}
+
+.table-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 0 4px;
+}
+
+.table-header .section-icon { font-size: 1.1rem; }
+
+.table-header h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.table-header .count-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 100px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+}
+
+.table-wrapper {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+thead th {
+  background: var(--bg-secondary);
+  padding: 12px 16px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border-color);
+  position: sticky;
+  top: 0;
+}
+
+tbody td {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
+  vertical-align: top;
+}
+
+tbody tr:last-child td { border-bottom: none; }
+
+tbody tr {
+  transition: background var(--transition-fast);
+}
+
+tbody tr:hover {
+  background: var(--bg-card-hover);
+}
+
+.msg-preview {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.time-cell {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--accent-green);
+  white-space: nowrap;
+}
+
+.phone-cell {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.count-cell {
+  text-align: center;
+  font-weight: 600;
+}
+
+/* ── Empty / Error States ────────────────────────── */
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--text-secondary);
+}
+
+.empty-state .empty-icon { font-size: 2rem; margin-bottom: 10px; }
+.empty-state p { font-size: 0.88rem; }
+
+.error-banner {
+  background: var(--accent-red-dim);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  display: none;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.85rem;
+  color: var(--accent-red);
+  animation: fadeSlideIn 0.3s ease;
+}
+
+.error-banner.visible { display: flex; }
+
+.error-banner .error-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+.error-banner .error-text { flex: 1; }
+
+/* ── Privacy note ────────────────────────────────── */
+.privacy-note {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* ── Footer ──────────────────────────────────────── */
+.app-footer {
+  text-align: center;
+  padding-top: 32px;
+  border-top: 1px solid var(--border-color);
+  margin-top: 40px;
+}
+
+.app-footer p {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* ── Loading Spinner ─────────────────────────────── */
+.spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(15, 17, 23, 0.3);
+  border-top-color: #0f1117;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Quick Summary Box ───────────────────────────── */
+.quick-summary {
+  margin-bottom: 24px;
+}
+
+.quick-summary .table-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 0 4px;
+}
+
+.quick-summary .table-header .section-icon { font-size: 1.1rem; }
+
+.quick-summary .table-header h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.summary-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.summary-text {
+  padding: 18px 20px;
+  font-size: 0.88rem;
+  line-height: 1.8;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.summary-text .line-absent {
+  color: var(--accent-red);
+}
+
+.summary-text .line-header {
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.summary-actions {
+  display: flex;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+}
+
+.btn-copy {
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 8px 18px;
+  border: 1px solid var(--border-accent);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all var(--transition-normal);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-copy:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--accent-green);
+}
+
+.btn-copy.copied {
+  background: var(--accent-green-dim);
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+}
+
+/* ── Responsive ──────────────────────────────────── */
+@media (max-width: 640px) {
+  .app-container { padding: 16px 14px 40px; }
+  .app-header { margin-bottom: 28px; padding: 20px 0 16px; }
+  .app-header h1 { font-size: 1.4rem; }
+  .inputs-grid { grid-template-columns: 1fr; }
+  .results-summary { grid-template-columns: 1fr; gap: 8px; }
+  .stat-card { padding: 14px; }
+  .stat-card .stat-number { font-size: 1.6rem; }
+  .actions-row { flex-direction: column; }
+  .btn { width: 100%; justify-content: center; }
+  thead th, tbody td { padding: 8px 10px; }
+  .msg-preview { max-width: 160px; }
+}
+</style>
+</head>
+<body>
+
+<div class="app-container">
+
+  <!-- ── Header ──────────────────────────────────── -->
+  <header class="app-header">
+    <div class="logo-icon">📋</div>
+    <h1>Daily Report Checker</h1>
+    <p>Upload your team list and WhatsApp chat export to see who sent their daily report.</p>
+  </header>
+
+  <!-- ── Inputs ──────────────────────────────────── -->
+  <div class="inputs-grid">
+
+    <!-- People CSV -->
+    <div class="input-card" id="card-csv">
+      <div class="card-label">
+        <span class="label-icon">👥</span>
+        People CSV
+        <span class="status-badge">✓ Ready</span>
+      </div>
+      <div class="drop-zone" id="dropzone-csv">
+        <input type="file" id="input-csv" accept=".csv,.txt" aria-label="Upload people CSV">
+        <span class="drop-icon">📄</span>
+        <div class="drop-text">Drop <strong>people.csv</strong> here or click to browse</div>
+      </div>
+      <div class="file-info" id="fileinfo-csv">
+        <span class="file-icon">📄</span>
+        <span class="file-name" id="filename-csv"></span>
+        <span class="file-size" id="filesize-csv"></span>
+        <button class="file-remove" id="remove-csv" aria-label="Remove file" title="Remove file">✕</button>
+      </div>
+    </div>
+
+    <!-- Chat TXT -->
+    <div class="input-card" id="card-chat">
+      <div class="card-label">
+        <span class="label-icon">💬</span>
+        Chat Export
+        <span class="status-badge">✓ Ready</span>
+      </div>
+      <div class="drop-zone" id="dropzone-chat">
+        <input type="file" id="input-chat" accept=".txt,.zip" aria-label="Upload WhatsApp chat export">
+        <span class="drop-icon">💬</span>
+        <div class="drop-text">Drop <strong>chat.txt</strong> here or click to browse</div>
+      </div>
+      <div class="file-info" id="fileinfo-chat">
+        <span class="file-icon">💬</span>
+        <span class="file-name" id="filename-chat"></span>
+        <span class="file-size" id="filesize-chat"></span>
+        <button class="file-remove" id="remove-chat" aria-label="Remove file" title="Remove file">✕</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Date Picker -->
+  <div class="date-row">
+    <div class="date-card">
+      <div class="card-label">
+        <span class="label-icon">📅</span>
+        Report Date
+      </div>
+      <div class="date-input-wrapper">
+        <input type="date" id="input-date" aria-label="Select report date">
+        <span class="date-hint">Check attendance for the 7:00 PM – 10:00 PM window on this date.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div class="actions-row">
+    <button class="btn btn-primary" id="btn-generate" disabled>
+      <span id="btn-generate-text">Generate Report</span>
+    </button>
+    <button class="btn btn-secondary" id="btn-download" disabled>
+      📥 Download Report as CSV
+    </button>
+  </div>
+
+  <!-- Error Banner -->
+  <div class="error-banner" id="error-banner">
+    <span class="error-icon">⚠️</span>
+    <span class="error-text" id="error-text"></span>
+  </div>
+
+  <!-- Results -->
+  <div class="results-section" id="results-section">
+
+    <!-- Summary Cards -->
+    <div class="results-summary">
+      <div class="stat-card stat-green">
+        <div class="stat-number" id="count-sent">0</div>
+        <div class="stat-label">Sent</div>
+      </div>
+      <div class="stat-card stat-red">
+        <div class="stat-number" id="count-absent">0</div>
+        <div class="stat-label">Absent</div>
+      </div>
+      <div class="stat-card stat-amber">
+        <div class="stat-number" id="count-unmatched">0</div>
+        <div class="stat-label">Unmatched</div>
+      </div>
+    </div>
+
+    <!-- Sent Table -->
+    <div class="table-section" id="section-sent">
+      <div class="table-header">
+        <span class="section-icon">✅</span>
+        <h2>Sent</h2>
+        <span class="count-badge" id="badge-sent">0</span>
+      </div>
+      <div class="table-wrapper">
+        <div class="table-scroll">
+          <table id="table-sent">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Name</th>
+                <th>First Message Time</th>
+                <th>Messages</th>
+                <th>First Message Preview</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-sent"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Absent Table -->
+    <div class="table-section" id="section-absent">
+      <div class="table-header">
+        <span class="section-icon">❌</span>
+        <h2>Absent</h2>
+        <span class="count-badge" id="badge-absent">0</span>
+      </div>
+      <div class="table-wrapper">
+        <div class="table-scroll">
+          <table id="table-absent">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Name</th>
+                <th>Phone Number</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-absent"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Unmatched Table -->
+    <div class="table-section" id="section-unmatched">
+      <div class="table-header">
+        <span class="section-icon">⚠️</span>
+        <h2>Unmatched Senders</h2>
+        <span class="count-badge" id="badge-unmatched">0</span>
+      </div>
+      <div class="table-wrapper">
+        <div class="table-scroll">
+          <table id="table-unmatched">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Sender</th>
+                <th>Messages</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-unmatched"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Summary -->
+    <div class="quick-summary" id="section-summary" style="display:none;">
+      <div class="table-header">
+        <span class="section-icon">📝</span>
+        <h2>Quick Summary</h2>
+      </div>
+      <div class="summary-box">
+        <div class="summary-text" id="summary-text"></div>
+        <div class="summary-actions">
+          <button class="btn-copy" id="btn-copy-summary">📋 Copy to Clipboard</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Privacy Note -->
+  <div class="privacy-note">
+    🔒 Your files never leave your browser. All processing happens locally.
+  </div>
+
+  <!-- Footer -->
+  <footer class="app-footer">
+    <p>Daily Report Checker • Offline-capable • No data sent anywhere</p>
+  </footer>
+
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   DAILY REPORT CHECKER — CLIENT-SIDE LOGIC
+   ═══════════════════════════════════════════════════════════════════ */
+
+(function() {
+  'use strict';
+
+  // ── State ───────────────────────────────────────────────
+  let csvData = null;    // { content: string, name: string }
+  let chatData = null;   // { content: string, name: string }
+  let lastReport = null; // { sent, absent, unmatched, dateStr }
+
+  // ── DOM refs ────────────────────────────────────────────
+  const $ = (sel) => document.querySelector(sel);
+  const inputCSV    = $('#input-csv');
+  const inputChat   = $('#input-chat');
+  const inputDate   = $('#input-date');
+  const btnGenerate = $('#btn-generate');
+  const btnDownload = $('#btn-download');
+  const errorBanner = $('#error-banner');
+  const errorText   = $('#error-text');
+  const resultsSection = $('#results-section');
+
+  // ── Init date to yesterday ──────────────────────────────
+  (function initDate() {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    inputDate.value = d.toISOString().split('T')[0];
+  })();
+
+  // ── File Upload Handling ────────────────────────────────
+  function setupFileInput(inputEl, cardId, filenameId, filesizeId, removeId, onLoad, onRemove) {
+    const card = $('#' + cardId);
+    const dropzone = card.querySelector('.drop-zone');
+    const fnameEl = $('#' + filenameId);
+    const fsizeEl = $('#' + filesizeId);
+    const removeBtn = $('#' + removeId);
+
+    function handleFile(file) {
+      if (!file) return;
+      fnameEl.textContent = file.name;
+      fsizeEl.textContent = formatBytes(file.size);
+      card.classList.add('ready');
+
+      const reader = new FileReader();
+      reader.onload = (e) => onLoad({ content: e.target.result, name: file.name });
+      reader.readAsText(file);
+    }
+
+    inputEl.addEventListener('change', () => { if (inputEl.files[0]) handleFile(inputEl.files[0]); });
+
+    // Drag & drop
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+      dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.remove('drag-over'); });
+    });
+    dropzone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer.files[0];
+      if (file) handleFile(file);
+    });
+
+    removeBtn.addEventListener('click', () => {
+      card.classList.remove('ready');
+      inputEl.value = '';
+      onRemove();
+    });
+  }
+
+  setupFileInput(inputCSV, 'card-csv', 'filename-csv', 'filesize-csv', 'remove-csv',
+    (data) => { csvData = data; updateButtonState(); },
+    () => { csvData = null; updateButtonState(); }
+  );
+
+  setupFileInput(inputChat, 'card-chat', 'filename-chat', 'filesize-chat', 'remove-chat',
+    (data) => { chatData = data; updateButtonState(); },
+    () => { chatData = null; updateButtonState(); }
+  );
+
+  inputDate.addEventListener('change', updateButtonState);
+
+  function updateButtonState() {
+    btnGenerate.disabled = !(csvData && chatData && inputDate.value);
+  }
+
+  // ── Utility ─────────────────────────────────────────────
+  function formatBytes(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+    return (b / 1048576).toFixed(1) + ' MB';
+  }
+
+  function stripInvisible(str) {
+    // Remove LTR/RTL marks, zero-width spaces, BOM, and other invisible Unicode chars
+    return str.replace(/[\u200e\u200f\u200b\u200c\u200d\u2060\u2066\u2067\u2068\u2069\ufeff\u00a0\u202a\u202b\u202c\u202d\u202e]/g, '');
+  }
+
+  function normalizePhone(raw) {
+    // Strip all non-digits, then take last 10
+    const digits = raw.replace(/\D/g, '');
+    return digits.length >= 10 ? digits.slice(-10) : digits;
+  }
+
+  function looksLikePhone(str) {
+    // If after stripping non-digits we have >= 10 digits, treat it as phone
+    const digits = str.replace(/\D/g, '');
+    return digits.length >= 10;
+  }
+
+  function truncate(str, len) {
+    if (!str) return '';
+    str = str.trim();
+    return str.length > len ? str.substring(0, len) + '…' : str;
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function padTwo(n) { return n < 10 ? '0' + n : '' + n; }
+
+  // ── CSV Parser ──────────────────────────────────────────
+  // Handles quoted fields, commas inside quotes, escaped quotes ("")
+  function parseCSV(text) {
+    text = stripInvisible(text);
+    const rows = [];
+    let i = 0;
+    const len = text.length;
+
+    while (i < len) {
+      const row = [];
+      while (i < len) {
+        let value = '';
+        // Skip leading whitespace (but not newline)
+        while (i < len && (text[i] === ' ' || text[i] === '\t')) i++;
+
+        if (i < len && text[i] === '"') {
+          // Quoted field
+          i++; // skip opening quote
+          while (i < len) {
+            if (text[i] === '"') {
+              if (i + 1 < len && text[i + 1] === '"') {
+                value += '"';
+                i += 2;
+              } else {
+                i++; // skip closing quote
+                break;
+              }
+            } else {
+              value += text[i];
+              i++;
+            }
+          }
+          // Skip any trailing whitespace after closing quote
+          while (i < len && (text[i] === ' ' || text[i] === '\t')) i++;
+        } else {
+          // Unquoted field
+          while (i < len && text[i] !== ',' && text[i] !== '\n' && text[i] !== '\r') {
+            value += text[i];
+            i++;
+          }
+          value = value.trim();
+        }
+
+        row.push(value);
+
+        if (i < len && text[i] === ',') {
+          i++; // skip comma
+        } else {
+          break;
+        }
+      }
+
+      // Skip line ending
+      if (i < len && text[i] === '\r') i++;
+      if (i < len && text[i] === '\n') i++;
+
+      // Skip empty rows
+      if (row.length > 0 && !(row.length === 1 && row[0] === '')) {
+        rows.push(row);
+      }
+    }
+
+    return rows;
+  }
+
+  function parsePeopleCSV(text) {
+    const rows = parseCSV(text);
+    if (rows.length < 2) throw new Error('CSV file appears empty or has no data rows.');
+
+    const headers = rows[0].map(h => h.toLowerCase().trim());
+
+    // Find name column: starts with "name"
+    let nameIdx = headers.findIndex(h => h.startsWith('name'));
+    // Find phone column: contains "phone"
+    let phoneIdx = headers.findIndex(h => h.includes('phone'));
+
+    if (nameIdx === -1) throw new Error('Could not find a "name" column in the CSV header. Found: ' + rows[0].join(', '));
+    if (phoneIdx === -1) throw new Error('Could not find a "phone" column in the CSV header. Found: ' + rows[0].join(', '));
+
+    const people = [];
+    for (let r = 1; r < rows.length; r++) {
+      const name = (rows[r][nameIdx] || '').trim();
+      const phone = (rows[r][phoneIdx] || '').trim();
+      if (name || phone) {
+        people.push({
+          name: name,
+          phone: phone,
+          phoneNorm: normalizePhone(phone),
+          nameLower: name.toLowerCase()
+        });
+      }
+    }
+
+    if (people.length === 0) throw new Error('CSV has headers but no data rows.');
+    return people;
+  }
+
+  // ── WhatsApp Chat Parser ────────────────────────────────────
+
+  // System message patterns to ignore
+  const SYSTEM_PATTERNS = [
+    /messages and calls are end-to-end encrypted/i,
+    /\badded\b/i,
+    /\bremoved\b/i,
+    /\bleft\b/i,
+    /\bchanged the/i,
+    /\bcreated group\b/i,
+    /\bchanged this group/i,
+    /\byou're now an admin\b/i,
+    /\bmissed voice call\b/i,
+    /\bmissed video call\b/i,
+    /\bthis message was deleted\b/i,
+    /\byou deleted this message\b/i,
+    /\bwaiting for this message/i,
+    /\bdisappearing messages/i,
+    /\bsecurity code changed\b/i,
+    /\bturned on disappearing\b/i,
+    /\bturned off disappearing\b/i,
+    /\bpinned a message\b/i,
+  ];
+
+  function isSystemMessage(sender, message) {
+    const combined = (sender + ' ' + message).toLowerCase();
+    return SYSTEM_PATTERNS.some(p => p.test(combined));
+  }
+
+  /*
+    Regex breakdown for WhatsApp chat lines:
+    Group 1 (date): DD/MM/YYYY or M/D/YY or similar
+    Group 2 (time): HH:MM (with optional am/pm, case insensitive)
+    Group 3 (am/pm): optional
+    Group 4 (sender): everything before the first ":"
+    Group 5 (message): the rest
+
+    Separators: " - " or " – " (em dash) between timestamp and sender
+    The line format: DATE, TIME - SENDER: MESSAGE
+  */
+  const LINE_REGEX = /^\[?(\d{1,2}\/\d{1,2}\/\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?)\s*([apAP][mM])?\]?\s*[-–]\s*([^:]+):\s?([\s\S]*)$/;
+
+  function parseTimeTo24(timeStr, ampm) {
+    const parts = timeStr.split(':');
+    let h = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+
+    if (ampm) {
+      const ap = ampm.toLowerCase();
+      if (ap === 'pm' && h !== 12) h += 12;
+      if (ap === 'am' && h === 12) h = 0;
+    }
+
+    return { hours: h, minutes: m };
+  }
+
+  function parseDateParts(dateStr) {
+    // Could be DD/MM/YYYY, D/M/YY, M/D/YY, DD/MM/YY
+    const parts = dateStr.split('/');
+    if (parts.length !== 3) return null;
+
+    let a = parseInt(parts[0], 10);
+    let b = parseInt(parts[1], 10);
+    let c = parseInt(parts[2], 10);
+
+    // Handle 2-digit year
+    if (c < 100) c += 2000;
+
+    // Heuristic: if first number > 12, it must be DD/MM/YYYY
+    // If second number > 12, it must be MM/DD/YYYY
+    // If both ≤ 12, prefer DD/MM/YYYY (more common in WhatsApp exports outside US)
+    let day, month, year;
+    if (a > 12) {
+      // DD/MM/YYYY
+      day = a; month = b; year = c;
+    } else if (b > 12) {
+      // MM/DD/YYYY
+      month = a; day = b; year = c;
+    } else {
+      // Ambiguous — default to DD/MM/YYYY
+      day = a; month = b; year = c;
+    }
+
+    return { day, month, year };
+  }
+
+  function parseChatFile(text, targetDateStr) {
+    text = stripInvisible(text);
+    const lines = text.split('\n');
+    const messages = [];
+    let lastMsg = null;
+    let totalParsed = 0;
+
+    // Target date: YYYY-MM-DD from date picker
+    const [ty, tm, td] = targetDateStr.split('-').map(Number);
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = stripInvisible(lines[i]);
+      if (!line.trim()) continue;
+
+      const match = line.match(LINE_REGEX);
+      if (match) {
+        const dateStr = match[1];
+        const timeStr = match[2];
+        const ampm = match[3] || null;
+        const sender = match[4].trim();
+        const message = match[5] || '';
+
+        const dateParts = parseDateParts(dateStr);
+        if (!dateParts) continue;
+
+        const time = parseTimeTo24(timeStr, ampm);
+        totalParsed++;
+
+        // Skip system messages
+        if (isSystemMessage(sender, message)) continue;
+
+        const msg = {
+          day: dateParts.day,
+          month: dateParts.month,
+          year: dateParts.year,
+          hours: time.hours,
+          minutes: time.minutes,
+          sender: sender,
+          message: message.trim()
+        };
+
+        messages.push(msg);
+        lastMsg = msg;
+      } else {
+        // Continuation line — append to last message
+        if (lastMsg) {
+          lastMsg.message += '\n' + line.trim();
+        }
+      }
+    }
+
+    return { messages, totalParsed };
+  }
+
+  // ── Core Report Logic ───────────────────────────────────
+  function generateReport(people, messages, targetDateStr) {
+    const [ty, tm, td] = targetDateStr.split('-').map(Number);
+
+    // Filter messages to target date and 19:00-22:00 window
+    const filtered = messages.filter(m => {
+      return m.day === td && m.month === tm && m.year === ty
+        && m.hours >= 19 && m.hours < 22;
+    });
+
+    // Check if there are any messages at all on this date (regardless of time)
+    const anyOnDate = messages.some(m => m.day === td && m.month === tm && m.year === ty);
+
+    // Build lookup maps for people
+    // phoneMap: normalized 10 digits → person index(es)
+    // nameMap: lowercase name → person index(es)
+    const phoneMap = new Map();
+    const nameMap = new Map();
+
+    people.forEach((p, idx) => {
+      if (p.phoneNorm && p.phoneNorm.length >= 10) {
+        if (!phoneMap.has(p.phoneNorm)) phoneMap.set(p.phoneNorm, []);
+        phoneMap.get(p.phoneNorm).push(idx);
+      }
+      if (p.nameLower) {
+        if (!nameMap.has(p.nameLower)) nameMap.set(p.nameLower, []);
+        nameMap.get(p.nameLower).push(idx);
+      }
+    });
+
+    // Track which people sent messages
+    // personIdx → { count, firstTime, firstMessage }
+    const sentMap = new Map();
+    // Unmatched senders: sender string → count
+    const unmatchedMap = new Map();
+
+    for (const msg of filtered) {
+      let matchedIdxs = [];
+
+      if (looksLikePhone(msg.sender)) {
+        const norm = normalizePhone(msg.sender);
+        matchedIdxs = phoneMap.get(norm) || [];
+      }
+
+      // If no phone match, try name match
+      if (matchedIdxs.length === 0) {
+        const senderLower = msg.sender.toLowerCase().trim();
+        matchedIdxs = nameMap.get(senderLower) || [];
+      }
+
+      if (matchedIdxs.length === 0) {
+        // Also try: sender might be a phone with + and spaces that looks like a name to our simple check
+        // Try phone normalization anyway
+        const digits = msg.sender.replace(/\D/g, '');
+        if (digits.length >= 10) {
+          const norm = digits.slice(-10);
+          matchedIdxs = phoneMap.get(norm) || [];
+        }
+      }
+
+      if (matchedIdxs.length > 0) {
+        for (const idx of matchedIdxs) {
+          const timeMinutes = msg.hours * 60 + msg.minutes;
+          if (!sentMap.has(idx)) {
+            sentMap.set(idx, {
+              count: 1,
+              firstTimeMinutes: timeMinutes,
+              firstTimeStr: padTwo(msg.hours) + ':' + padTwo(msg.minutes),
+              firstMessage: msg.message
+            });
+          } else {
+            const entry = sentMap.get(idx);
+            entry.count++;
+            if (timeMinutes < entry.firstTimeMinutes) {
+              entry.firstTimeMinutes = timeMinutes;
+              entry.firstTimeStr = padTwo(msg.hours) + ':' + padTwo(msg.minutes);
+              entry.firstMessage = msg.message;
+            }
+          }
+        }
+      } else {
+        unmatchedMap.set(msg.sender, (unmatchedMap.get(msg.sender) || 0) + 1);
+      }
+    }
+
+    // Build results
+    const sent = [];
+    const absent = [];
+
+    people.forEach((p, idx) => {
+      if (sentMap.has(idx)) {
+        const info = sentMap.get(idx);
+        sent.push({
+          name: p.name,
+          phone: p.phone,
+          firstTime: info.firstTimeStr,
+          count: info.count,
+          firstMessage: info.firstMessage
+        });
+      } else {
+        absent.push({
+          name: p.name,
+          phone: p.phone
+        });
+      }
+    });
+
+    // Sort sent by name
+    sent.sort((a, b) => a.name.localeCompare(b.name));
+    absent.sort((a, b) => a.name.localeCompare(b.name));
+
+    const unmatched = [];
+    for (const [sender, count] of unmatchedMap) {
+      unmatched.push({ sender, count });
+    }
+    unmatched.sort((a, b) => b.count - a.count);
+
+    return { sent, absent, unmatched, anyOnDate, filteredCount: filtered.length };
+  }
+
+  // ── Show Error ──────────────────────────────────────────
+  function showError(msg) {
+    errorText.textContent = msg;
+    errorBanner.classList.add('visible');
+  }
+
+  function hideError() {
+    errorBanner.classList.remove('visible');
+  }
+
+  // ── Render Results ──────────────────────────────────────
+  function renderResults(report, dateStr) {
+    const { sent, absent, unmatched } = report;
+
+    // Summary
+    $('#count-sent').textContent = sent.length;
+    $('#count-absent').textContent = absent.length;
+    $('#count-unmatched').textContent = unmatched.length;
+
+    // Badges
+    $('#badge-sent').textContent = sent.length;
+    $('#badge-absent').textContent = absent.length;
+    $('#badge-unmatched').textContent = unmatched.length;
+
+    // Sent table
+    const tbodySent = $('#tbody-sent');
+    if (sent.length === 0) {
+      tbodySent.innerHTML = '<tr><td colspan="5"><div class="empty-state"><div class="empty-icon">📭</div><p>No one sent a report in the 7–10 PM window.</p></div></td></tr>';
+    } else {
+      tbodySent.innerHTML = sent.map((s, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${escapeHtml(s.name)}</td>
+          <td class="time-cell">${escapeHtml(s.firstTime)}</td>
+          <td class="count-cell">${s.count}</td>
+          <td><div class="msg-preview">${escapeHtml(truncate(s.firstMessage, 80))}</div></td>
+        </tr>
+      `).join('');
+    }
+
+    // Absent table
+    const tbodyAbsent = $('#tbody-absent');
+    if (absent.length === 0) {
+      tbodyAbsent.innerHTML = '<tr><td colspan="3"><div class="empty-state"><div class="empty-icon">🎉</div><p>Everyone sent their report!</p></div></td></tr>';
+    } else {
+      tbodyAbsent.innerHTML = absent.map((a, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${escapeHtml(a.name)}</td>
+          <td class="phone-cell">${escapeHtml(a.phone || '—')}</td>
+        </tr>
+      `).join('');
+    }
+
+    // Unmatched table
+    const sectionUnmatched = $('#section-unmatched');
+    const tbodyUnmatched = $('#tbody-unmatched');
+    if (unmatched.length === 0) {
+      sectionUnmatched.style.display = 'none';
+    } else {
+      sectionUnmatched.style.display = 'block';
+      tbodyUnmatched.innerHTML = unmatched.map((u, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${escapeHtml(u.sender)}</td>
+          <td class="count-cell">${u.count}</td>
+        </tr>
+      `).join('');
+    }
+
+    // Quick Summary text
+    const summarySection = $('#section-summary');
+    const summaryTextEl = $('#summary-text');
+    const formattedDate = formatDateForSummary(dateStr);
+
+    if (absent.length > 0) {
+      const absentNames = absent.map(a => a.name).filter(n => n);
+      let summaryLines = [];
+      summaryLines.push(`📋 Daily Report — ${formattedDate}`);
+      summaryLines.push('');
+      if (absentNames.length === 1) {
+        summaryLines.push(`❌ Today ${absentNames[0]} did not send report.`);
+      } else {
+        summaryLines.push(`❌ ${absentNames.length} people did not send their report today:`);
+        summaryLines.push('');
+        absentNames.forEach((name, i) => {
+          summaryLines.push(`${i + 1}. ${name}`);
+        });
+      }
+      if (sent.length > 0) {
+        summaryLines.push('');
+        summaryLines.push(`✅ ${sent.length} people sent their report on time.`);
+      }
+
+      summaryTextEl.textContent = summaryLines.join('\n');
+      summarySection.style.display = 'block';
+    } else {
+      let summaryLines = [];
+      summaryLines.push(`📋 Daily Report — ${formattedDate}`);
+      summaryLines.push('');
+      summaryLines.push(`🎉 Everyone sent their report today! (${sent.length}/${sent.length})`);
+      summaryTextEl.textContent = summaryLines.join('\n');
+      summarySection.style.display = 'block';
+    }
+
+    resultsSection.classList.add('visible');
+    resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function formatDateForSummary(dateStr) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const date = new Date(y, m - 1, d);
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const target = new Date(y, m - 1, d);
+    target.setHours(0,0,0,0);
+
+    let label = `${d} ${months[m-1]} ${y}`;
+    if (target.getTime() === today.getTime()) label = 'Today, ' + label;
+    else if (target.getTime() === yesterday.getTime()) label = 'Yesterday, ' + label;
+    return label;
+  }
+
+  // ── CSV Export Generator ────────────────────────────────
+  function csvEscapeField(val) {
+    val = String(val == null ? '' : val);
+    if (val.includes(',') || val.includes('"') || val.includes('\n') || val.includes('\r')) {
+      return '"' + val.replace(/"/g, '""') + '"';
+    }
+    return val;
+  }
+
+  function generateDownloadCSV(report, dateStr) {
+    const lines = [];
+
+    lines.push('Section,Name,Phone Number,First Message Time,Message Count,First Message Preview');
+
+    // Sent
+    for (const s of report.sent) {
+      lines.push([
+        csvEscapeField('Sent'),
+        csvEscapeField(s.name),
+        csvEscapeField(s.phone),
+        csvEscapeField(s.firstTime),
+        csvEscapeField(s.count),
+        csvEscapeField(truncate(s.firstMessage, 200))
+      ].join(','));
+    }
+
+    // Absent
+    for (const a of report.absent) {
+      lines.push([
+        csvEscapeField('Absent'),
+        csvEscapeField(a.name),
+        csvEscapeField(a.phone),
+        '', '', ''
+      ].join(','));
+    }
+
+    // Unmatched
+    for (const u of report.unmatched) {
+      lines.push([
+        csvEscapeField('Unmatched'),
+        csvEscapeField(u.sender),
+        '',
+        '',
+        csvEscapeField(u.count),
+        ''
+      ].join(','));
+    }
+
+    return lines.join('\r\n');
+  }
+
+  // ── Generate Button Handler ─────────────────────────────
+  btnGenerate.addEventListener('click', () => {
+    hideError();
+    resultsSection.classList.remove('visible');
+
+    try {
+      // Parse inputs
+      const people = parsePeopleCSV(csvData.content);
+      const dateStr = inputDate.value;
+
+      if (!dateStr) {
+        showError('Please select a date.');
+        return;
+      }
+
+      const { messages, totalParsed } = parseChatFile(chatData.content, dateStr);
+
+      if (totalParsed === 0) {
+        showError('Could not parse any messages from the chat file. Make sure it\'s a WhatsApp chat export (.txt) in the standard format.');
+        return;
+      }
+
+      const report = generateReport(people, messages, dateStr);
+
+      if (!report.anyOnDate) {
+        showError('No messages found for ' + dateStr + ' in the chat file. The chat export may not include this date, or the date format may differ.');
+        return;
+      }
+
+      if (report.filteredCount === 0) {
+        showError('Messages exist for ' + dateStr + ', but none are in the 7:00 PM – 10:00 PM window. All ' + people.length + ' people are marked absent.');
+        // Still render the report showing everyone absent
+      }
+
+      lastReport = { ...report, dateStr };
+
+      renderResults(report, dateStr);
+      btnDownload.disabled = false;
+
+    } catch (err) {
+      showError(err.message || 'An unexpected error occurred.');
+      console.error(err);
+    }
+  });
+
+  // ── Download Button Handler ─────────────────────────────
+  btnDownload.addEventListener('click', () => {
+    if (!lastReport) return;
+
+    const csvContent = generateDownloadCSV(lastReport, lastReport.dateStr);
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'attendance_' + lastReport.dateStr + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  // ── Copy Summary Handler ────────────────────────────────
+  $('#btn-copy-summary').addEventListener('click', function() {
+    const text = $('#summary-text').textContent;
+    const btn = this;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.classList.add('copied');
+      btn.innerHTML = '✅ Copied!';
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = '📋 Copy to Clipboard';
+      }, 2000);
+    }).catch(() => {
+      // Fallback for older browsers / file:// protocol
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      btn.classList.add('copied');
+      btn.innerHTML = '✅ Copied!';
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = '📋 Copy to Clipboard';
+      }, 2000);
+    });
+  });
+
+})();
+</script>
+
+</body>
+</html>
